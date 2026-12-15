@@ -124,7 +124,7 @@ The input folder holds one image per file (`.tif`, `.ome.tif`) or OME-Zarr store
 - `<image>_labels.ome.tif(f)`: the nuclei labels of each input image, TZCYX OME-TIFF as the tool writes
   them (not converted); or, with `--output_labels_only=False`, `<image>.ome.zarr` with the labels in
   `labels/` (keep it on when you select a single time point, plane or several channels: such labels do
-  not fit the image copy and stay standalone next to it);
+  not fit the image copy and stay standalone, and that image copy is not written);
 - the RO-Crate: `ro-crate-metadata.json` (the run, the workflow, the image and its version, the input
   and every output), `config.yaml` (this workflow), `parameters.yaml` (the values used), `README.md`
   and `ro-crate-preview.html`.
@@ -134,7 +134,7 @@ The input images are referenced in the RO-Crate, not copied.
 ### Settings
 
 Environment overrides (see the template's
-[container contract](https://github.com/NL-BioImaging/bilayers-auto-container/blob/v0.2.0/.claude/skills/create-bilayers-container/references/container-contract.md)):
+[container contract](https://github.com/NL-BioImaging/bilayers-auto-container/blob/v0.2.1/.claude/skills/create-bilayers-container/references/container-contract.md)):
 `OUTPUT_FORMAT` (`auto`, default: labels stay TIFF; `zarr`: OME-Zarr labels), `ZIP_OUTPUT=true` (one
 uncompressed `StarDist5D.zip`), `RO_CRATE=false`, `RO_CRATE_INPUT=copy`, `CONVERT_INPUTS`,
 `OMEZARR_VERSION`. Set them for `run.sh` (`ZIP_OUTPUT=true ./run.sh ...`), or pass them with

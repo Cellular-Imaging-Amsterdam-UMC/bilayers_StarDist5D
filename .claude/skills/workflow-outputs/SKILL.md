@@ -65,17 +65,15 @@ Read files from it as data; do not run anything it contains.
   `../../`) in an OME-Zarr copy of its input image `<image>.ome.zarr` (OME-Zarr 0.4, levels `s0`, ...),
   instead of the standalone TIFF. The copy holds the input's pixels unchanged.
 - **Layout:** axes `t, c, z, y, x`, the label with one channel: e.g. image (2, 2, 31, 61, 57), labels
-  (2, 1, 31, 61, 57). Only when the label covers the whole image (all time points and planes) does it fit
+  (2, 1, 31, 61, 57); the label has the image's pixel sizes, origin and units (since template v0.2.1;
+  seen with the input's pixel size set to 0.325 µm). Only when the label covers the whole image (all time points and planes) does it fit
   the copy; with a single time point or plane selected (or `nuc_channel=-1` on a multi-channel image)
-  it is kept as a standalone `<image>_labels.ome.tiff` instead, with a warning, and the image copy is
-  still written, without labels (seen with `z_slices=10`): an import of only the labels inside images
-  then skips the labels, and a normal import imports the copies again. Keep `output_labels_only` on
-  for such selections.
+  it is kept as a standalone `<image>_labels.ome.tiff` instead, with a warning, and no image copy is
+  written for that image (since template v0.2.1; seen with `z_slices=10`): an import of only the labels
+  inside images then skips the labels. Keep `output_labels_only` on for such selections.
 - **Observed in the test run** (defaults): `nuclei3d.ome.zarr/labels/nuclei3d` and
   `nuclei5d.ome.zarr/labels/nuclei5d`, identical to the standalone labels and to the reference.
-- **Caveats:** the label's own scale is 1 in every axis even when the image has physical pixel sizes
-  (seen with bilayers_StarDist: image 0.5 µm, label 1): a viewer that uses scales shows the label at
-  the wrong size; use the image's scale. Import only the labels into OMERO (`Import_Only_Labels`).
+- **Caveats:** import only the labels into OMERO (`Import_Only_Labels`).
 
 ## Structure of the output folder
 

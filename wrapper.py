@@ -6,15 +6,12 @@ tool needs it, runs the tool and writes RO-Crate metadata.
 The tool is the BIAFLOWS wrapper of W_NucleiSegmentation-Stardist5d (``/app/biaflows/run.py``, unchanged),
 called BIAFLOWS style (``--infolder --outfolder --gtfolder --local -nmc --<id> <value>``).
 """
-import json
 import logging
-import os
 from pathlib import Path
 
 from bilayers_auto import run
-from bilayers_auto.biaflows import biaflows_tool, descriptor_from_bilayers
+from bilayers_auto.biaflows import biaflows_tool
 from bilayers_auto.conversion import find_images, image_stem
-from bilayers_auto.labels import RESERVED_PARAMS
 
 CONFIG = Path(__file__).with_name("config.yaml")
 BIAFLOWS_WRAPPER = ["python", "/app/biaflows/run.py"]
@@ -22,19 +19,14 @@ logger = logging.getLogger("bilayers_auto")
 
 
 def stardist5d(ctx):
-    """Run the BIAFLOWS wrapper on the (converted) input folder."""
-    # BiaflowsJob (local mode) types its parameters from a descriptor.json: write it from config.yaml,
-    # without the parameters bilayers_auto handles itself (output_labels_only), which it does not get
-    descriptor = descriptor_from_bilayers(ctx.spec)
-    descriptor["inputs"] = [param for param in descriptor["inputs"] if param["id"] not in RESERVED_PARAMS]
-    descriptor_file = ctx.workdir / "descriptor.json"
-    descriptor_file.write_text(json.dumps(descriptor, indent=2), encoding="utf-8")
-    # BIAFLOWS' prepare_data makes $HOME/standalone/tmp (and Keras/matplotlib their config folders):
-    # keep them in the staging folder, as HOME may be unset or read-only on Slurm (Singularity)
-    home = ctx.workdir / "home"
-    home.mkdir(exist_ok=True)
-    os.environ["HOME"] = str(home)
-    biaflows_tool([*BIAFLOWS_WRAPPER, "--descriptor", str(descriptor_file)])(ctx)
+    """Run the BIAFLOWS wrapper on the (converted) input folder.
+
+    biaflows_tool writes the descriptor BiaflowsJob reads in local mode from config.yaml into the
+    work folder (without the reserved output_labels_only) and passes it with --descriptor, and runs
+    the wrapper with HOME in the work folder (BIAFLOWS' prepare_data makes $HOME/standalone/tmp).
+    run.py loads its models from /models, not from HOME.
+    """
+    biaflows_tool(BIAFLOWS_WRAPPER)(ctx)
     check_outputs(ctx)
 
 

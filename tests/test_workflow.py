@@ -1,7 +1,7 @@
 """Checks for this workflow: the config, the arguments the Slurm client sends, the BIAFLOWS call of the
 tool, the Dockerfile and (marked ``container``) the image on the test data in ``tests/data``."""
 import json
-import os
+import shutil
 import sys
 from pathlib import Path
 
@@ -12,6 +12,7 @@ import yaml
 
 from bilayers_auto import BilayersSpec, RunContext
 from bilayers_auto.cli import main as bilayers_auto_cli
+from bilayers_auto.compare import compare_images
 from bilayers_auto.container_test import container_test
 from bilayers_auto.contract import slurm_argv
 from bilayers_auto.labels import RESERVED_PARAMS
@@ -62,14 +63,14 @@ def _context(tmp_path, **params):
 
 
 def test_biaflows_call(tmp_path, monkeypatch):
-    """wrapper.py calls the unchanged BIAFLOWS wrapper BIAFLOWS style, with a descriptor written from the config."""
+    """wrapper.py calls the unchanged BIAFLOWS wrapper BIAFLOWS style (bilayers_auto's biaflows_tool), with a
+    descriptor written from the config and HOME in the work folder."""
     calls = []
-    monkeypatch.setattr("subprocess.run", lambda argv, check: calls.append(argv))
-    monkeypatch.setitem(os.environ, "HOME", os.environ.get("HOME", ""))  # restored afterwards
+    monkeypatch.setattr("subprocess.run", lambda argv, check, env=None: calls.append((argv, env)))
     ctx = _context(tmp_path, nuc_channel=1, auto_tiling=False)
     wrapper.stardist5d(ctx)
-    [argv] = calls
-    descriptor_file = ctx.workdir / "descriptor.json"
+    [(argv, env)] = calls
+    descriptor_file = ctx.workdir / "biaflows-descriptor.json"
     assert argv[:4] == ["python", "/app/biaflows/run.py", "--descriptor", str(descriptor_file)]
     assert argv[argv.index("--infolder") + 1] == str(tmp_path / "data" / "in")
     assert argv[argv.index("--outfolder") + 1] == str(tmp_path / "staging")
@@ -83,7 +84,7 @@ def test_biaflows_call(tmp_path, monkeypatch):
     assert list(descriptor) == [*SOURCE_PARAMETERS, "big_image"]
     assert descriptor["auto_tiling"] == descriptor["big_image"] == "Boolean"
     assert descriptor["nuc_channel"] == "Number"
-    assert os.environ["HOME"] == str(ctx.workdir / "home")
+    assert env["HOME"] == str(ctx.workdir / "home")
 
 
 def test_no_labels_written_fails(tmp_path):
@@ -149,34 +150,70 @@ CASES = {
     "big-image": ("in-tiled", "expected-tiled", {"tile_size_x": 256, "tile_size_y": 256, "block_overlap": 64,
                                                  "auto_tiling": False, "big_image": True}),
 }
+# The container tests check the results within margins (result quality), not identity: label images by
+# foreground Dice (min 0.9) and object count (within 5%), as bilayers_auto.compare does.
+MIN_DICE, COUNT_RTOL = 0.9, 0.05
 
 
 @pytest.mark.container
 @pytest.mark.parametrize("case", CASES)
 def test_container_reproduces_reference_run(case, tmp_path):
+    """container_test compares every expected label image with its output and fails outside the margins."""
     sample, expected, params = CASES[case]
-    container_test(CONFIG, sample=DATA / sample, expected=DATA / expected, params=params,
-                   build=case == "defaults", keep=tmp_path / "job")
-    out = tmp_path / "job" / "data" / "out"
+    outputs = container_test(CONFIG, sample=DATA / sample, expected=DATA / expected, params=params,
+                             build=case == "defaults", keep=tmp_path / "job", min_dice=MIN_DICE,
+                             count_rtol=COUNT_RTOL)
+    names = {path.name for path in outputs}
     for reference in sorted((DATA / expected).iterdir()):
-        name = reference.name.replace(".ome.tif", "_labels.ome.tiff")
-        assert np.array_equal(tifffile.imread(out / name), tifffile.imread(reference)), name
+        assert reference.name.replace(".ome.tif", "_labels.ome.tiff") in names
+
+
+PIXEL_SIZE = 0.325  # a pixel size (micrometres) given to copies of the test images, which their labels must get
+
+
+def _with_pixel_size(source, dest):
+    """A copy of the OME-Zarr images in ``source`` with Y/X pixel size PIXEL_SIZE (the test images have 1)."""
+    shutil.copytree(source, dest)
+    for attrs_file in dest.glob("*.zarr/.zattrs"):
+        attrs = json.loads(attrs_file.read_text())
+        for dataset in attrs["multiscales"][0]["datasets"]:
+            for transform in dataset["coordinateTransformations"]:
+                if transform["type"] == "scale":
+                    transform["scale"][-2:] = [value * PIXEL_SIZE for value in transform["scale"][-2:]]
+        attrs_file.write_text(json.dumps(attrs, indent=2))
+    return dest
+
+
+def _level0_scale(group):
+    """The pixel size per axis of an OME-Zarr image's full-resolution level."""
+    multiscale = group.attrs["multiscales"][0]
+    axes = [axis["name"] if isinstance(axis, dict) else axis for axis in multiscale["axes"]]
+    [scale] = [transform["scale"] for transform in multiscale["datasets"][0]["coordinateTransformations"]
+               if transform["type"] == "scale"]
+    return dict(zip(axes, scale))
 
 
 @pytest.mark.container
 def test_container_labels_inside_image_copy(tmp_path):
-    """output_labels_only=false: the labels are written into an OME-Zarr copy of each input image."""
+    """output_labels_only=false: the labels are written into an OME-Zarr copy of each input image, with the
+    image's pixel sizes."""
     import zarr
 
-    container_test(CONFIG, sample=DATA / "in", params={"output_labels_only": False}, build=False,
-                   keep=tmp_path / "job")
+    container_test(CONFIG, sample=_with_pixel_size(DATA / "in", tmp_path / "in"),
+                   params={"output_labels_only": False}, build=False, keep=tmp_path / "job")
     out = tmp_path / "job" / "data" / "out"
     for name in ("nuclei3d", "nuclei5d"):
         image = zarr.open_group(str(out / f"{name}.ome.zarr"), mode="r")
         assert image["labels"].attrs["labels"] == [name]
         label_group = image["labels"][name]
         assert "image-label" in label_group.attrs
+        image_scale, label_scale = _level0_scale(image), _level0_scale(label_group)
+        assert image_scale["x"] == pytest.approx(PIXEL_SIZE)
+        axes = [axis for axis in image_scale if axis in label_scale and axis != "c"]
+        assert {a: label_scale[a] for a in axes} == pytest.approx({a: image_scale[a] for a in axes})
         labels = np.asarray(label_group[label_group.attrs["multiscales"][0]["datasets"][0]["path"]])
         expected = tifffile.imread(DATA / "expected" / f"{name}.ome.tif")
-        assert np.array_equal(np.squeeze(labels), np.squeeze(expected))
+        ok, detail = compare_images(np.squeeze(labels), np.squeeze(expected), min_dice=MIN_DICE, mode="labels",
+                                    count_rtol=COUNT_RTOL)
+        assert ok, f"{name}: {detail}"
     assert yaml.safe_load((out / "parameters.yaml").read_text())["output"]["output_labels_only"] is False

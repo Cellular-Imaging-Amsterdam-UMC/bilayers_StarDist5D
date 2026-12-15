@@ -1,0 +1,20 @@
+Image:
+  Pixels:
+    Channel:
+      LightPath: null
+      ID: Channel:0:0
+      SamplesPerPixel: 1
+    ID: Pixels:0
+    DimensionOrder: XYCZT
+    SizeX: 57
+    SizeY: 61
+    SizeC: 1
+    SizeZ: 31
+    SizeT: 1
+  ID: Image:0
+  Name: nuclei3d
+Pixels:
+  PixelType: uint16
+OME:
+  UUID: urn:uuid:b20da586-f8ae-11f1-8c75-e0d55d4f1f4a
+  Creator: tifffile.py 2026.12.12

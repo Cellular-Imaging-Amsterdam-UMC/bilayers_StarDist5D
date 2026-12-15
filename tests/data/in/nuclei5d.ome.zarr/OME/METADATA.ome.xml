@@ -1,0 +1,9 @@
+<OME xmlns="http://www.openmicroscopy.org/Schemas/OME/2016-06" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.openmicroscopy.org/Schemas/OME/2016-06 http://www.openmicroscopy.org/Schemas/OME/2016-06/ome.xsd" UUID="urn:uuid:33a929ad-fe40-47a3-a3b2-33f7a7d71c4c" Creator="nl.biomero.OmeTiffWriter v0.9.1">
+  <Image ID="Image:0" Name="nuclei5d">
+    <Pixels ID="Pixels:0" DimensionOrder="XYZCT" Type="uint16" SignificantBits="16" SizeX="57" SizeY="61" SizeZ="31" SizeC="2" SizeT="2" PhysicalSizeX="1.0" PhysicalSizeXUnit="µm" PhysicalSizeY="1.0" PhysicalSizeYUnit="µm">
+      <Channel ID="Channel:0:0" Name="0" SamplesPerPixel="1"/>
+      <Channel ID="Channel:0:1" Name="1" SamplesPerPixel="1"/>
+      <MetadataOnly/>
+    </Pixels>
+  </Image>
+</OME>

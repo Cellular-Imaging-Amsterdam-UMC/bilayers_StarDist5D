@@ -1,0 +1,20 @@
+Image:
+  Pixels:
+    Channel:
+      LightPath: null
+      ID: Channel:0:0
+      SamplesPerPixel: 1
+    ID: Pixels:0
+    DimensionOrder: XYCZT
+    SizeX: 512
+    SizeY: 512
+    SizeC: 1
+    SizeZ: 1
+    SizeT: 1
+  ID: Image:0
+  Name: nuclei2d
+Pixels:
+  PixelType: uint16
+OME:
+  UUID: urn:uuid:b0b8ac94-f8ae-11f1-9878-e0d55d4f1f4a
+  Creator: tifffile.py 2026.12.12

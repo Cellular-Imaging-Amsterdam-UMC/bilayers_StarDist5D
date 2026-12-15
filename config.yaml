@@ -1,0 +1,227 @@
+# Bilayers spec of this workflow; the Slurm client reads it directly from the repository (at a release tag).
+# StarDist nuclei segmentation of 5D images (StarDist 0.9.1 with TensorFlow 1.15, the 2D_versatile_fluo and
+# 2D_versatile_he pre-trained 2D models, run on every selected Z plane, time point and channel, with tiling
+# for large planes), from the BIAFLOWS workflow https://github.com/maartenpaul/W_NucleiSegmentation-Stardist5d
+# (v1.2.2). Its wrapper (biaflows/run.py) runs unchanged; wrapper.py calls it BIAFLOWS style
+# (--infolder --outfolder --gtfolder --local -nmc). The wrapper reads TIFF (tifffile, with its axes), so
+# OME-Zarr from the Slurm client is converted to OME-TIFF for it.
+citations:
+  - name: "StarDist"
+    doi: "https://doi.org/10.1007/978-3-030-00934-2_30"
+    license: "BSD-3-Clause"
+    description: "Nuclei segmentation with star-convex polygons (Schmidt, Weigert, Broaddus and Myers, MICCAI 2018): a U-Net predicts per-pixel object probabilities and star-convex polygon distances, followed by non-maximum suppression. Run here with the 2D_versatile_fluo (fluorescence) or 2D_versatile_he (H&E) pre-trained 2D model on each plane of a 5D image."
+  - name: "BIAFLOWS workflow W_NucleiSegmentation-Stardist5d v1.2.2"
+    doi: "https://doi.org/10.1016/j.patter.2020.100040"
+    license: "Apache-2.0"
+    description: "BIAFLOWS workflow (Maarten Paul, after NEUBIAS W_NucleiSegmentation-Stardist; BIAFLOWS: Rubens et al., Patterns 2020) applying 2D StarDist to all Z planes and time points of the chosen channel(s) of a 5D image, with automatic tiling of large planes."
+
+docker_image:
+  org: cellularimagingcf
+  name: bilayers_stardist5d
+  tag: "v1.0.0"
+  platform: "linux/amd64"
+
+algorithm_folder_name: "StarDist5D"
+
+exec_function:
+  name: "generate_cli_command"
+  # the tool inside the container (the BIAFLOWS wrapper); the container entrypoint (wrapper.py) calls it
+  # BIAFLOWS style, with a descriptor.json for its parameters written from this config at run time
+  cli_command: "python /app/biaflows/run.py"
+  hidden_args:
+
+inputs:
+  - name: infolder
+    type: image
+    label: "Input images"
+    description: "Folder of images, one per file, with up to 5 dimensions (T, Z, C, Y, X); each selected YX plane is segmented in 2D"
+    cli_tag: "--infolder"
+    cli_order: 1
+    default: "directory"
+    optional: False
+    format:
+      - tiff
+    folder_name: "/data/in"
+    file_count: multiple
+    unique_string:
+      - "*"
+    section_id: "inputs"
+    mode: "beginner"
+    subtype:
+      - grayscale
+    depth: True
+    timepoints: True
+    tiled: False
+    pyramidal: False
+
+outputs:
+  - name: outfolder
+    type: image
+    label: "Nuclei label images"
+    description: "One uint16 OME-TIFF label image per input image, axes TZCYX over the processed time points, Z planes and channels: 0 = background, 1..n = the nuclei of each plane (numbered per plane)"
+    cli_tag: "--outfolder"
+    cli_order: 2
+    default: "directory"
+    optional: False
+    format:
+      - tiff
+    folder_name: "/data/out"
+    file_count: multiple
+    unique_string:
+      - "*"
+    section_id: "outputs"
+    mode: "beginner"
+    subtype:
+      - label
+    depth: True
+    timepoints: True
+    tiled: False
+    pyramidal: False
+
+parameters:
+  - name: stardist_prob_t
+    type: float
+    label: "Probability threshold"
+    description: "Object probability threshold in [0.0, 1.0]: higher values give fewer segmented nuclei, but avoid false positives"
+    default: 0.5
+    cli_tag: "--stardist_prob_t"
+    cli_order: 10
+    optional: False
+    section_id: "stardist"
+    mode: "beginner"
+  - name: stardist_nms_t
+    type: float
+    label: "Overlap threshold (non-maximum suppression)"
+    description: "Overlap threshold in [0.0, 1.0]: higher values allow segmented nuclei to overlap more"
+    default: 0.5
+    cli_tag: "--stardist_nms_t"
+    cli_order: 11
+    optional: False
+    section_id: "stardist"
+    mode: "beginner"
+  - name: stardist_norm_perc_low
+    type: float
+    label: "Normalization percentile low"
+    description: "Lower intensity percentile in [0, 100] of each plane mapped to 0 before prediction"
+    default: 1.0
+    cli_tag: "--stardist_norm_perc_low"
+    cli_order: 12
+    optional: False
+    section_id: "stardist"
+    mode: "advanced"
+  - name: stardist_norm_perc_high
+    type: float
+    label: "Normalization percentile high"
+    description: "Upper intensity percentile in [0, 100] of each plane mapped to 1 before prediction"
+    default: 99.8
+    cli_tag: "--stardist_norm_perc_high"
+    cli_order: 13
+    optional: False
+    section_id: "stardist"
+    mode: "advanced"
+  - name: nuc_channel
+    type: integer
+    label: "Nuclei channel"
+    description: "Channel to segment (counting from 0), or -1 to segment every channel"
+    default: 0
+    cli_tag: "--nuc_channel"
+    cli_order: 14
+    optional: False
+    section_id: "dimensions"
+    mode: "beginner"
+  - name: time_series
+    type: integer
+    label: "Time point"
+    description: "Time point to process (counting from 0), or -1 to process all time points"
+    default: -1
+    cli_tag: "--time_series"
+    cli_order: 15
+    optional: False
+    section_id: "dimensions"
+    mode: "beginner"
+  - name: z_slices
+    type: integer
+    label: "Z plane"
+    description: "Z plane to process (counting from 0), or -1 to process all Z planes"
+    default: -1
+    cli_tag: "--z_slices"
+    cli_order: 16
+    optional: False
+    section_id: "dimensions"
+    mode: "beginner"
+  - name: scale_factor
+    type: float
+    label: "Scale factor"
+    description: "Scale the planes by this factor for prediction (labels are returned at the original size): below 1 for large nuclei, above 1 for small nuclei, 1.0 for no scaling"
+    default: 1.0
+    cli_tag: "--scale_factor"
+    cli_order: 17
+    optional: False
+    section_id: "stardist"
+    mode: "advanced"
+  - name: tile_size_x
+    type: integer
+    label: "Tile size X"
+    description: "Tile width in pixels: planes wider (or higher) than the tile size are predicted block by block (with auto tiling); smaller planes are predicted whole"
+    default: 1024
+    cli_tag: "--tile_size_x"
+    cli_order: 18
+    optional: False
+    section_id: "tiling"
+    mode: "advanced"
+  - name: tile_size_y
+    type: integer
+    label: "Tile size Y"
+    description: "Tile height in pixels (see Tile size X)"
+    default: 1024
+    cli_tag: "--tile_size_y"
+    cli_order: 19
+    optional: False
+    section_id: "tiling"
+    mode: "advanced"
+  - name: block_overlap
+    type: integer
+    label: "Block overlap"
+    description: "Overlap (and context) between blocks in pixels for block-by-block prediction; at most a quarter of the smaller tile size is used"
+    default: 128
+    cli_tag: "--block_overlap"
+    cli_order: 20
+    optional: False
+    section_id: "tiling"
+    mode: "advanced"
+  - name: auto_tiling
+    type: checkbox
+    label: "Auto tiling"
+    description: "Predict block by block only planes larger than the tile size (on); off: the 'Block processing' setting decides"
+    default: true
+    append_value: true
+    cli_tag: "--auto_tiling"
+    cli_order: 21
+    optional: False
+    section_id: "tiling"
+    mode: "advanced"
+  - name: big_image
+    type: checkbox
+    label: "Block processing (when auto tiling is off)"
+    description: "Only with auto tiling off: predict every plane block by block (on) or whole, split into tiles (off)"
+    default: false
+    append_value: true
+    cli_tag: "--big_image"
+    cli_order: 22
+    optional: False
+    section_id: "tiling"
+    mode: "advanced"
+  - name: output_labels_only
+    type: checkbox
+    label: Output labels only
+    description: Write only the label images (on), or write each into an OME-Zarr copy of its input
+      image, as NGFF labels (off; the image is copied into the output, so import only the labels).
+    default: true
+    append_value: false
+    cli_tag: --output_labels_only
+    cli_order: 30
+    section_id: output
+    mode: advanced
+    optional: false
+
+display_only:

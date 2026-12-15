@@ -1,0 +1,6 @@
+# shell scripts must keep LF to run in bash (also on Windows checkouts)
+*.sh text eol=lf
+*.h5 binary
+*.tif binary
+# test images and their metadata are kept byte for byte
+tests/data/** -text

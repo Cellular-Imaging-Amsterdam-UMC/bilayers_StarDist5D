@@ -116,10 +116,9 @@ tile_size_y: 1024
 output_labels_only: true
 ```
 
-To run again with an earlier run's values, give its `parameters.yaml` (every output folder has one):
-`./run.sh images/ more-results/ --params results/parameters.yaml`. Arguments on the command line still
-win, e.g. to change one value, and the output folder is the new run's. With `docker run`, mount the
-earlier output folder and give it as `--params` (template v0.3.0).
+To run again with an earlier run's values, give its output folder (or the `parameters.yaml` in it):
+`./run.sh images/ more-results/ --params results`. Arguments on the command line still win, e.g. to
+change one value, and the output folder is the new run's (template v0.3.0).
 
 (`./run.sh images/ results/ --params params.yaml`).
 

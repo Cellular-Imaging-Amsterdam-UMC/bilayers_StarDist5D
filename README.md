@@ -116,6 +116,11 @@ tile_size_y: 1024
 output_labels_only: true
 ```
 
+To run again with an earlier run's values, give its `parameters.yaml` (every output folder has one):
+`./run.sh images/ more-results/ --params results/parameters.yaml`. Arguments on the command line still
+win, e.g. to change one value, and the output folder is the new run's. With `docker run`, mount the
+earlier output folder and give it as `--params` (template v0.3.0).
+
 (`./run.sh images/ results/ --params params.yaml`).
 
 ### Inputs and outputs
@@ -136,7 +141,7 @@ The input images are referenced in the RO-Crate, not copied.
 ### Settings
 
 Environment overrides (see the template's
-[container contract](https://github.com/NL-BioImaging/bilayers-auto-container/blob/v0.2.1/.claude/skills/create-bilayers-container/references/container-contract.md)):
+[container contract](https://github.com/NL-BioImaging/bilayers-auto-container/blob/v0.3.0/.claude/skills/create-bilayers-container/references/container-contract.md)):
 `OUTPUT_FORMAT` (`auto`, default: labels stay TIFF; `zarr`: OME-Zarr labels), `ZIP_OUTPUT=true` (one
 uncompressed `StarDist5D.zip`), `RO_CRATE=false`, `RO_CRATE_INPUT=copy`, `CONVERT_INPUTS`,
 `OMEZARR_VERSION`. Set them for `run.sh` (`ZIP_OUTPUT=true ./run.sh ...`), or pass them with

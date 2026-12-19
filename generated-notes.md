@@ -107,3 +107,20 @@ scale 1, and image copies without labels are no longer written.
   copy (`output_labels_only` off) get the image's pixel size (fixed in template v0.2.1).
 - With `output_labels_only` off, labels that do not cover the whole image (one time point or plane, or
   several channels) stay standalone (since v0.2.1 without an image copy next to them).
+
+## Template update v0.3.0 (2026-12-19)
+
+[v0.3.0](https://github.com/NL-BioImaging/bilayers-auto-container/releases/tag/v0.3.0) lets `--params` take an
+earlier run's `parameters.yaml` or output folder, to run again with its values (command line arguments still
+win; the output folder is the new run's), refuses a params file's unknown keys or invalid options with every
+problem listed, and takes bilayers' `secret` parameters only from the environment (this workflow has none).
+The tool layer and its results are unchanged.
+
+| What | Change |
+|---|---|
+| `Dockerfile`, `requirements-dev.txt` | `bilayers-auto-container` pinned to **v0.3.0** (was v0.2.1). |
+| `README.md` | The README's *Run it yourself* says how to run again with an earlier run's values; the container contract link points to v0.3.0. |
+
+Verified: `bilayers-auto validate config.yaml --slurm` and `pytest -m "not container"` pass with v0.3.0. Not
+run locally: `pytest -m container` and `run.sh` (Docker was not running); the Release workflow runs the
+container test on the rebuilt image before it publishes it.
